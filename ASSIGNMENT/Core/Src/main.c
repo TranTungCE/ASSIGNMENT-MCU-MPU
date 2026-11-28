@@ -9,11 +9,7 @@
   * <h2><center>&copy; Copyright (c) 2026 STMicroelectronics.
   * All rights reserved.</center></h2>
   *
-  * This software component is licensed by ST under BSD 3-Clause license,
-  * the "License"; You may not use this file except in compliance with the
-  * License. You may obtain a copy of the License at:
-  *                        opensource.org/licenses/BSD-3-Clause
-  *
+  * This software component is licensed under BSD 3-Clause license.
   ******************************************************************************
   */
 /* USER CODE END Header */
@@ -22,7 +18,14 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
-
+#include "scheduler.h"
+#include "button.h"
+#include "traffic_light.h"
+#include "traffic_fsm.h"
+#include "lcd.h"
+#include "dht20.h"
+#include <stdio.h>
+#include <string.h>
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -40,7 +43,7 @@
 /* USER CODE END PM */
 
 /* Private variables ---------------------------------------------------------*/
-I2C_HandleTypeDef hi2c2;
+I2C_HandleTypeDef hi2c1;
 
 TIM_HandleTypeDef htim2;
 
@@ -54,15 +57,15 @@ UART_HandleTypeDef huart2;
 void SystemClock_Config(void);
 static void MX_GPIO_Init(void);
 static void MX_USART2_UART_Init(void);
-static void MX_I2C2_Init(void);
 static void MX_TIM2_Init(void);
+static void MX_I2C1_Init(void);
 /* USER CODE BEGIN PFP */
-
+static void Task_LCD(void);
+static const char *FSM_StateName(TrafficState state);
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
-
 /* USER CODE END 0 */
 
 /**
@@ -94,9 +97,40 @@ int main(void)
   /* Initialize all configured peripherals */
   MX_GPIO_Init();
   MX_USART2_UART_Init();
-  MX_I2C2_Init();
   MX_TIM2_Init();
+  MX_I2C1_Init();
   /* USER CODE BEGIN 2 */
+
+    SCH_Init();
+    BUTTON_Init();
+    TRAFFIC_Init();
+    FSM_Init();
+
+    LCD_Init(&hi2c1);
+    LCD_PrintLine(0, "TRAFFIC SYSTEM");
+    LCD_PrintLine(1, "SYSTEM READY");
+
+    DHT20_Init(&hi2c1);
+
+    /*
+     * TIM2 tick = 10 ms.
+     *
+     * BUTTON_Update       : 10 ms
+     * FSM_Handle_Buttons  : 10 ms
+     * Task_Traffic_FSM    : 10 ms
+     * DHT20_Task          : 100 ms
+     * Task_LCD            : 200 ms
+     */
+    SCH_Add_Task(BUTTON_Update, 1U, 1U);
+    SCH_Add_Task(FSM_Handle_Buttons, 1U, 1U);
+    SCH_Add_Task(Task_Traffic_FSM, 1U, 1U);
+    SCH_Add_Task(DHT20_Task, 10U, 10U);
+    SCH_Add_Task(Task_LCD, 20U, 20U);
+
+    if (HAL_TIM_Base_Start_IT(&htim2) != HAL_OK)
+    {
+        Error_Handler();
+    }
 
   /* USER CODE END 2 */
 
@@ -107,6 +141,7 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
+    SCH_Dispatch_Tasks();
   }
   /* USER CODE END 3 */
 }
@@ -149,36 +184,36 @@ void SystemClock_Config(void)
 }
 
 /**
-  * @brief I2C2 Initialization Function
+  * @brief I2C1 Initialization Function
   * @param None
   * @retval None
   */
-static void MX_I2C2_Init(void)
+static void MX_I2C1_Init(void)
 {
 
-  /* USER CODE BEGIN I2C2_Init 0 */
+  /* USER CODE BEGIN I2C1_Init 0 */
 
-  /* USER CODE END I2C2_Init 0 */
+  /* USER CODE END I2C1_Init 0 */
 
-  /* USER CODE BEGIN I2C2_Init 1 */
+  /* USER CODE BEGIN I2C1_Init 1 */
 
-  /* USER CODE END I2C2_Init 1 */
-  hi2c2.Instance = I2C2;
-  hi2c2.Init.ClockSpeed = 100000;
-  hi2c2.Init.DutyCycle = I2C_DUTYCYCLE_2;
-  hi2c2.Init.OwnAddress1 = 0;
-  hi2c2.Init.AddressingMode = I2C_ADDRESSINGMODE_7BIT;
-  hi2c2.Init.DualAddressMode = I2C_DUALADDRESS_DISABLE;
-  hi2c2.Init.OwnAddress2 = 0;
-  hi2c2.Init.GeneralCallMode = I2C_GENERALCALL_DISABLE;
-  hi2c2.Init.NoStretchMode = I2C_NOSTRETCH_DISABLE;
-  if (HAL_I2C_Init(&hi2c2) != HAL_OK)
+  /* USER CODE END I2C1_Init 1 */
+  hi2c1.Instance = I2C1;
+  hi2c1.Init.ClockSpeed = 100000;
+  hi2c1.Init.DutyCycle = I2C_DUTYCYCLE_2;
+  hi2c1.Init.OwnAddress1 = 0;
+  hi2c1.Init.AddressingMode = I2C_ADDRESSINGMODE_7BIT;
+  hi2c1.Init.DualAddressMode = I2C_DUALADDRESS_DISABLE;
+  hi2c1.Init.OwnAddress2 = 0;
+  hi2c1.Init.GeneralCallMode = I2C_GENERALCALL_DISABLE;
+  hi2c1.Init.NoStretchMode = I2C_NOSTRETCH_DISABLE;
+  if (HAL_I2C_Init(&hi2c1) != HAL_OK)
   {
     Error_Handler();
   }
-  /* USER CODE BEGIN I2C2_Init 2 */
+  /* USER CODE BEGIN I2C1_Init 2 */
 
-  /* USER CODE END I2C2_Init 2 */
+  /* USER CODE END I2C1_Init 2 */
 
 }
 
@@ -294,8 +329,8 @@ static void MX_GPIO_Init(void)
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
   HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
 
-  /*Configure GPIO pins : BTN1_Pin BTN2_Pin BTN3_Pin BTN4_Pin */
-  GPIO_InitStruct.Pin = BTN1_Pin|BTN2_Pin|BTN3_Pin|BTN4_Pin;
+  /*Configure GPIO pins : BTN0_Pin BTN1_Pin BTN2_Pin BTN3_Pin */
+  GPIO_InitStruct.Pin = BTN0_Pin|BTN1_Pin|BTN2_Pin|BTN3_Pin;
   GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
@@ -307,7 +342,117 @@ static void MX_GPIO_Init(void)
 }
 
 /* USER CODE BEGIN 4 */
+static const char *FSM_StateName(TrafficState state)
+{
+    switch (state)
+    {
+        case STATE_GREEN_1:
+            return "GREEN1";
 
+        case STATE_YELLOW_1:
+            return "YELLOW1";
+
+        case STATE_GREEN_2:
+            return "GREEN2";
+
+        case STATE_YELLOW_2:
+            return "YELLOW2";
+
+        default:
+            return "UNKNOWN";
+    }
+}
+
+static void Task_LCD(void)
+{
+    char line1[17];
+    char line2[17];
+
+    TrafficMode mode = FSM_Get_Mode();
+    TrafficState state = FSM_Get_State();
+
+    float temperature = DHT20_GetTemperature();
+    float humidity = DHT20_GetHumidity();
+
+    memset(line1, ' ', 16U);
+    memset(line2, ' ', 16U);
+
+    line1[16] = '\0';
+    line2[16] = '\0';
+
+    if (mode == MODE_AUTO)
+    {
+        if (DHT20_IsReady())
+        {
+            snprintf(line1, sizeof(line1),
+                     "AUTO T:%4.1fC",
+                     temperature);
+
+            snprintf(line2, sizeof(line2),
+                     "H:%4.1f%%",
+                     humidity);
+        }
+        else
+        {
+            snprintf(line1, sizeof(line1), "AUTO");
+            snprintf(line2, sizeof(line2), "DHT20 WAIT");
+        }
+    }
+    else if (mode == MODE_MANUAL)
+    {
+        snprintf(line1, sizeof(line1),
+                 "MANUAL %s",
+                 FSM_StateName(state));
+
+        if (DHT20_IsReady())
+        {
+            snprintf(line2, sizeof(line2),
+                     "T%4.1f H%4.1f",
+                     temperature,
+                     humidity);
+        }
+        else
+        {
+            snprintf(line2, sizeof(line2), "DHT20 WAIT");
+        }
+    }
+    else
+    {
+        uint32_t green_ms =
+            FSM_Get_Green_Time() * 10U;
+
+        uint32_t yellow_ms =
+            FSM_Get_Yellow_Time() * 10U;
+
+        if (FSM_Get_Selected_Parameter() ==
+            PARAM_GREEN_TIME)
+        {
+            snprintf(line1, sizeof(line1),
+                     "SET GREEN");
+        }
+        else
+        {
+            snprintf(line1, sizeof(line1),
+                     "SET YELLOW");
+        }
+
+        snprintf(line2, sizeof(line2),
+                 "G%lus Y%lus",
+                 (unsigned long)(green_ms / 1000U),
+                 (unsigned long)(yellow_ms / 1000U));
+    }
+
+    LCD_PrintLine(0U, line1);
+    LCD_PrintLine(1U, line2);
+}
+
+void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
+{
+    if (htim->Instance == TIM2)
+    {
+        SCH_Update();
+    }
+}
 /* USER CODE END 4 */
 
 /**
