@@ -105,7 +105,6 @@ Ghi nhận kết quả thực tế và so sánh với yêu cầu của đề bà
 ## 8. Tác giả
 
 **Tran Dang Thanh Tung - 2413883**  
-GitHub: [@TranTungCE](https://github.com/TranTungCE)
 **Ho Anh Thu - 2413410**  
 **Ha Huy Toan - 2413525**  
 
@@ -221,8 +220,9 @@ Record actual observations and compare them with the assignment requirements.
 
 ## 8. Author
 
-**TranTungCE**  
-GitHub: [@TranTungCE](https://github.com/TranTungCE)
+**Tran Dang Thanh Tung - 2413883**  
+**Ho Anh Thu - 2413410**  
+**Ha Huy Toan - 2413525**  
 
 ## 9. License
 
