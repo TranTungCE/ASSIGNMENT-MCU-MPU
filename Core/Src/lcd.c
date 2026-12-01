@@ -45,7 +45,6 @@ void lcd_init(void)
 {
     HAL_Delay(50);
 
-    /* Bắt buộc chỉ gửi 1 nibble (4-bit) cho chuỗi đồng bộ 8-bit -> 4-bit */
     lcd_write_nibble(0x30);
     HAL_Delay(5);
     lcd_write_nibble(0x30);
@@ -55,7 +54,6 @@ void lcd_init(void)
     lcd_write_nibble(0x20); // Chuyển sang 4-bit
     HAL_Delay(1);
 
-    /* Từ đây LCD đã ở chế độ 4-bit, dùng lcd_send_cmd (2 nibble) bình thường */
     lcd_send_cmd(0x28); // 4-bit, 2 dòng, font 5x8
     lcd_send_cmd(0x08); // Tắt hiển thị
     lcd_send_cmd(0x01); // Xóa màn hình

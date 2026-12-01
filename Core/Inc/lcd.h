@@ -11,7 +11,7 @@
 #include "main.h"
 #include <stdint.h>
 
-#define LCD_ADDR (0x21 << 1) // Doi thanh 0x3F << 1 neu I2C scan ra 0x3F
+#define LCD_ADDR (0x21 << 1)
 
 void lcd_init(void);
 void lcd_clear(void);
